@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>360° Curved Strip Hero</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    background:#050505;
+    font-family:system-ui,-apple-system,"SF Pro","Segoe UI",sans-serif;
+    overflow:hidden;
+    color:#fff;
+  }
+
+  .hero{
+    height:100vh;
+    position:relative;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    perspective:1400px;
+  }
+
+  /* TEXT — only this tilts on mouse */
+  .hero-title{
+    position:absolute;
+    z-index:4;
+    text-align:center;
+    font-size:clamp(6.4rem,5vw,4rem);
+    font-weight:900;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    pointer-events:none;
+    transform-style:preserve-3d;
+    transition:transform .1s ease-out;
+    text-shadow:0 22px 50px rgba(0,0,0,.8);
+  }
+ 
+  .hero-title br{
+    line-height:1.1;
+  }
+
+  /* STRIP (background) – full width, no radius */
+  .strip-wrapper{
+    z-index:1;
+    position:relative;
+    overflow:hidden;
+    width:100vw;
+    box-shadow:0 22px 70px rgba(0,0,0,.9);
+  }
+
+  /* brightness down so text clean dikhe */
+  .strip-wrapper::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:linear-gradient(
+      to bottom,
+      rgba(0,0,0,.6),
+      rgba(0,0,0,.4)
+    );
+    pointer-events:none;
+  }
+
+  .image-track{
+    display:flex;
+    will-change:transform;
+  }
+
+  .image-track img{
+    width:480px;
+    height:280px;
+    object-fit:cover;
+    flex:0 0 auto;
+    transition:transform .18s ease-out;
+    filter:saturate(1.1) contrast(1.05);
+    transform-origin:center center;
+  }
+  h1{
+    font-size: 300px;
+  }
+</style>
+</head>
+<body>
+
+<section class="hero" id="hero">
+  
+  <!-- heading (only this tilts) -->
+  <h1 class="hero-title" id="heroTitle">
+    L'EXCEPTIONNEL<br>À 360°
+  </h1>
+
+  <!-- curved carousel strip -->
+  <div class="strip-wrapper" id="stripWrapper">
+    <div class="image-track" id="imageTrack">
+      <!-- images duplicate for infinite loop -->
+      <img src="https://images.pexels.com/photos/167636/pexels-photo-167636.jpeg?w=1600" />
+      <img src="https://images.pexels.com/photos/1181675/pexels-photo-1181675.jpeg?w=1600" />
+      <img src="https://images.pexels.com/photos/34088/pexels-photo.jpg?w=1600" />
+      <img src="https://images.pexels.com/photos/1181467/pexels-photo-1181467.jpeg?w=1600" />
+      <img src="https://images.pexels.com/photos/3861964/pexels-photo-3861964.jpeg?w=1600" />
+
+      <img src="https://images.pexels.com/photos/167636/pexels-photo-167636.jpeg?w=1600" />
+      <img src="https://images.pexels.com/photos/1181675/pexels-photo-1181675.jpeg?w=1600" />
+      <img src="https://images.pexels.com/photos/34088/pexels-photo.jpg?w=1600" />
+      <img src="https://images.pexels.com/photos/1181467/pexels-photo-1181467.jpeg?w=1600" />
+      <img src="https://images.pexels.com/photos/3861964/pexels-photo-3861964.jpeg?w=1600" />
+    </div>
+  </div>
+
+</section>
+
+<script>
+/* ---------- TEXT tilt on mouse move (only text) ---------- */
+const hero = document.getElementById("hero");
+const title = document.getElementById("heroTitle");
+
+hero.addEventListener("mousemove", e => {
+  const r = hero.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  const y = e.clientY - r.top;
+
+  // zyada responsive / fast tilt
+  const normX = (x - r.width/2) / (r.width/2);
+  const normY = (y - r.height/2) / (r.height/2);
+
+  const rotYText = normX * 16;   // fast tilt
+  const rotXText = normY * -12;
+
+  title.style.transform =
+    `rotateX(${rotXText}deg) rotateY(${rotYText}deg)`;
+});
+
+hero.addEventListener("mouseleave", () => {
+  title.style.transform = "rotateX(0deg) rotateY(0deg)";
+});
+
+/* ---------- DRAG + INFINITE SCROLL + ROUND SCALE ---------- */
+const stripWrapper = document.getElementById("stripWrapper");
+const track = document.getElementById("imageTrack");
+const imgs = Array.from(track.querySelectorAll("img"));
+
+let pos = 0;
+let speed = -1.2;   // keyframes-style auto scroll (independent of mouse)
+let dragging = false;
+let startX = 0;
+let startPos = 0;
+
+function applyCurve(){
+  const wrapRect = stripWrapper.getBoundingClientRect();
+  const centerX = wrapRect.left + wrapRect.width / 2;
+
+  const maxScaleBoost = 0.5;   // side images kitni badi
+  const maxAngle = 18;         // halka curve for rotation
+
+  imgs.forEach(img => {
+    const r = img.getBoundingClientRect();
+    const imgCenter = r.left + r.width / 2;
+
+    let t = (imgCenter - centerX) / (wrapRect.width / 2); // -1..1
+    if (t < -1) t = -1;
+    if (t >  1) t =  1;
+
+    // center small, sides big
+    const scale = 1 + Math.abs(t) * maxScaleBoost;
+    const angle = t * maxAngle;  // left/right rotate for round feel
+
+    img.style.transform = `scale(${scale}) rotateY(${angle}deg)`;
+  });
+}
+
+function animate() {
+  if (!dragging) pos += speed;
+
+  const width = track.scrollWidth / 2;
+  if (pos <= -width) pos += width;
+  if (pos >= 0) pos -= width;
+
+  track.style.transform = `translate3d(${pos}px, 0, 0)`;
+
+  applyCurve(); // size + curve update
+
+  requestAnimationFrame(animate);
+}
+animate();
+
+// drag control (strip only)
+stripWrapper.addEventListener("mousedown", e => {
+  dragging = true;
+  startX = e.clientX;
+  startPos = pos;
+});
+window.addEventListener("mousemove", e => {
+  if (!dragging) return;
+  pos = startPos + (e.clientX - startX);
+});
+["mouseup","mouseleave"].forEach(ev =>
+  window.addEventListener(ev, () => dragging = false)
+);
+</script>
+
+</body>
+</html>
